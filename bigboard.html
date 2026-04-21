@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1A6DB5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arlington Big Board">
+<link rel="apple-touch-icon" href="icon-192x192.png">
+<link rel="manifest" href="manifest.json">
+<title>Benjamin Franklin Plumbing – Arlington Big Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Neutral base — swapped per page by [data-company] below */
+    --primary:      #1A6DB5;
+    --primary-light:#2B8FE8;
+    --primary-dark: #0F4A80;
+    --bg:           #EEF4FA;
+    --surface:      #FFFFFF;
+    --surface2:     #E4EDF6;
+    --border:       #C0D0E4;
+    --text:         #0D1F35;
+    --muted:        #5A7A9A;
+    --blue:         #1A6DB5;
+    --red:          #C0392B;
+    --gold:         #B45309;
+  }
+  /* Plumbing theme — Benjamin Franklin Plumbing blue */
+  [data-company="plumbing"] {
+    --primary:      #1A6DB5;
+    --primary-light:#2B8FE8;
+    --primary-dark: #0F4A80;
+    --bg:           #EEF4FA;
+    --surface2:     #E4EDF6;
+    --border:       #C0D0E4;
+    --blue:         #1A6DB5;
+  }
+  /* AC theme — Minuteman Heating & Air red */
+  [data-company="ac"] {
+    --primary:      #BE1E2D;
+    --primary-light:#E63946;
+    --primary-dark: #8B0000;
+    --bg:           #FDF4F4;
+    --surface2:     #F5E0E0;
+    --border:       #E4C0C0;
+    --blue:         #BE1E2D;
+  }
+  /* Logo visibility per company */
+  [data-company="plumbing"] .logo-mm,
+  [data-company="plumbing"] .logo-mm-placeholder { display:none !important; }
+  [data-company="ac"]       .logo-bfp             { display:none !important; }
+  /* Minuteman placeholder — red pill with bold wordmark until real logo is base64-embedded below */
+  .logo-mm-placeholder {
+    display:flex; align-items:center; justify-content:center;
+    background:#BE1E2D; color:#fff;
+    font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:2px; font-weight:bold;
+    border-radius:8px; padding:8px 20px; height:64px;
+    border:2px solid #8B0000;
+  }
+  .logo-mm-placeholder::before { content:'\23F1'; margin-right:8px; font-size:22px; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'DM Sans',sans-serif; color:var(--text); }
+
+  #scaler { width:1920px; height:1080px; transform-origin:top left; position:absolute; top:0; left:0; }
+
+  .wrapper {
+    width:1920px; height:1080px;
+    display:flex; flex-direction:column;
+    padding:16px 26px 14px; gap:10px;
+    background:var(--bg);
+    position:relative;
+  }
+  .wrapper::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:6px;
+    background:linear-gradient(90deg,var(--primary-dark),var(--primary),var(--primary-light),var(--primary),var(--primary-dark));
+  }
+
+  /* HEADER */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    flex-shrink:0;
+    background:var(--surface);
+    border-radius:12px;
+    padding:10px 22px;
+    border:1px solid var(--border);
+    box-shadow:0 2px 8px rgba(26,109,181,.08);
+  }
+  .logo-area { display:flex; align-items:center; gap:12px; }
+  .logo-img  { height:64px; width:auto; object-fit:contain; }
+  .company-name { font-family:'Bebas Neue',sans-serif; font-size:30px; letter-spacing:3px; color:var(--primary-dark); }
+  .company-sub  { font-size:11px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; margin-top:1px; }
+
+  .header-center { text-align:center; }
+  .header-date { font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:2px; color:var(--primary-dark); }
+  .header-day  { font-size:11px; color:var(--muted); letter-spacing:3px; text-transform:uppercase; }
+
+  .header-right { display:flex; align-items:center; gap:14px; }
+  .legend       { display:flex; align-items:center; gap:12px; font-size:12px; color:var(--muted); font-weight:600; }
+  .legend-item  { display:flex; align-items:center; gap:5px; }
+  .legend-dot   { width:10px; height:10px; border-radius:50%; }
+  .live-badge   { display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:6px 16px; font-size:12px; color:var(--muted); font-weight:500; }
+  .pulse { width:8px; height:8px; background:var(--blue); border-radius:50%; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+
+  /* SUMMARY BAR */
+  .summary-bar { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; flex-shrink:0; }
+  .sum-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 14px; position:relative; overflow:hidden; box-shadow:0 1px 4px rgba(26,109,181,.05); }
+  .sum-card::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--accent,var(--primary)); }
+  .sum-card.blue   { --accent:var(--primary-light); }
+  .sum-card.pos-c  { --accent:var(--blue); }
+  .sum-card.neg-c  { --accent:var(--red); }
+  .sum-card.gold   { --accent:var(--gold); }
+  .sum-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:3px; font-weight:700; }
+  .sum-value { font-family:'Bebas Neue',sans-serif; font-size:24px; letter-spacing:.5px; line-height:1; color:var(--text); }
+  .sum-value.pos { color:var(--blue); }
+  .sum-value.neg { color:var(--red); }
+  .sum-sub   { font-size:10px; color:var(--muted); margin-top:2px; font-weight:500; }
+
+  /* TABLE */
+  .table-panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 2px 8px rgba(26,109,181,.06); }
+  .table-header { display:flex; align-items:center; justify-content:space-between; padding:9px 20px; border-bottom:2px solid var(--border); flex-shrink:0; background:var(--surface2); }
+  .table-title  { font-family:'Bebas Neue',sans-serif; font-size:17px; letter-spacing:2px; color:var(--primary-dark); }
+  .month-tag    { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--primary); background:#DBEAFE; border:1px solid #BFDBFE; padding:3px 12px; border-radius:20px; font-weight:700; }
+  .scroll-info  { font-size:11px; color:var(--primary); font-weight:700; letter-spacing:1px; }
+
+  /* Fixed header sits above the scroll viewport, never moves */
+  .table-head-wrap { flex-shrink:0; overflow:hidden; background:var(--surface); }
+  .table-head-wrap table { width:100%; border-collapse:collapse; table-layout:fixed; }
+
+  /* PAGED DISPLAY — no scrolling */
+  .page-viewport { flex:1; overflow:hidden; position:relative; }
+  .page-view {
+    position:absolute; top:0; left:0; right:0; bottom:0;
+    opacity:0; transition:opacity 0.8s ease;
+    pointer-events:none;
+  }
+  .page-view.active { opacity:1; pointer-events:all; }
+  .page-indicator {
+    display:flex; align-items:center; gap:8px;
+    font-size:11px; color:var(--primary); font-weight:700; letter-spacing:1px;
+  }
+  .page-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--border); transition:background .3s;
+  }
+  .page-dot.active { background:var(--primary); }
+  /* Progress bar showing time until page switch */
+  .page-progress {
+    position:absolute; bottom:0; left:0; right:0; height:3px;
+    background:var(--border);
+  }
+  .page-progress-fill {
+    height:100%; background:var(--primary);
+    transition:width linear;
+  }
+  /* Body table must match header column widths exactly */
+  .scroll-track table { width:100%; border-collapse:collapse; table-layout:fixed; }
+
+  table { width:100%; border-collapse:collapse; }
+  thead th { background:var(--surface); font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); padding:7px 10px; text-align:right; font-weight:700; border-bottom:1px solid var(--border); white-space:nowrap; overflow:hidden; }
+  thead th:first-child  { text-align:center; width:54px; padding-left:16px; }
+  thead th:nth-child(2) { text-align:left; min-width:185px; }
+  thead th.wk   { color:var(--primary); }
+  thead th.wkc  { color:#fff; background:#1A6DB5; border-bottom:2px solid #0F4A80; }
+  thead th.ytdc { color:var(--gold); }
+  /* Current week column cells */
+  td.cur-wk { background:rgba(26,109,181,0.08); border-left:2px solid rgba(26,109,181,0.25); border-right:2px solid rgba(26,109,181,0.25); }
+  /* Body td widths must mirror th widths */
+  tbody td { overflow:hidden; }
+
+  tbody tr:nth-child(even) { background:#F0F6FC; }
+  tbody tr:nth-child(odd)  { background:var(--surface); }
+  tbody tr { border-bottom:1px solid #DDE8F4; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { background:#E6F0FB; transition:background .1s; }
+
+  td { padding:7px 10px; font-size:13px; text-align:right; vertical-align:middle; }
+  td:first-child  { text-align:center; padding-left:16px; }
+  td:nth-child(2) { text-align:left; }
+
+  .rank-badge { font-family:'Bebas Neue',sans-serif; font-size:16px; }
+  .r1 { color:#B45309; text-shadow:0 1px 2px rgba(180,83,9,.2); }
+  .r2 { color:#4B5563; text-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .r3 { color:#92400E; text-shadow:0 1px 2px rgba(146,64,14,.2); }
+  .ro { color:var(--muted); font-size:13px; }
+
+  /* TECH CELL */
+  .tech-cell { display:flex; align-items:center; gap:10px; }
+  .avatar    { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0; }
+  .tname { font-weight:700; font-size:13px; color:var(--text); display:block; line-height:1.2; }
+  .tgoal { font-size:10px; color:var(--muted); font-weight:500; display:block; }
+
+  /* VALUE CELLS — font color only, no background */
+  .val-over  { color:var(--blue); font-weight:700; }
+  .val-under { color:var(--red);  font-weight:700; }
+  .val-muted { color:var(--muted); font-weight:400; }
+
+  .cell-wrap { display:inline-flex; flex-direction:column; align-items:flex-end; gap:1px; }
+  .cell-main { font-size:13px; }
+  .cell-sub  { font-size:9px; color:var(--muted); }
+
+  .mrev-main { font-family:'Bebas Neue',sans-serif; font-size:16px; letter-spacing:.5px; }
+  .ytd-main  { font-family:'Bebas Neue',sans-serif; font-size:16px; letter-spacing:.5px; }
+  .conv-main { font-size:12px; font-weight:700; }
+
+  /* FOOTER */
+  footer { flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 4px; }
+  .footer-note { font-size:11px; color:var(--muted); font-weight:500; }
+  .powered     { font-size:11px; color:var(--muted); font-weight:500; }
+  .powered span{ color:var(--primary); font-weight:700; }
+</style>
+</head>
+<body data-company="plumbing">
+<div id="scaler">
+<div class="wrapper">
+
+  <header>
+    <div class="logo-area">
+      <img class="logo-img logo-bfp" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxEQERURExMVFhMXFxUaGBgYGRsVFxIXFhchIBUdHh0iHSggGBolGxcVIjEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGhAQGi0fHyUtKy0tLS0tLS03LSstLS4tLS0tLi4tLS0tLS0rLS0tLS0vLTctLS0tNS0tLTAtLS0tLf/AABEIAMgAyAMBIgACEQEDEQH/xAAcAAEAAgMBAQEAAAAAAAAAAAAABQYDBAcIAgH/xABCEAACAQMCAwYEAwUFBwUBAAABAgMABBESIQUxQQYTIlFhcQcUMoEjQpEzUmKCsVNyoaLBJENzktHh8RUXNETwCP/EABoBAQADAQEBAAAAAAAAAAAAAAABAwQCBQb/xAAvEQACAQMDAgQFAwUAAAAAAAAAAQIDESEEMUESUQVhcfATIoGR0aGx4RQjM0LB/9oADAMBAAIRAxEAPwDuNKUoBSlKAUpSgFKVEdpeNxWFvJcyclGwzgu52RQfU/puaA3eIX0VvGZZZFjjXmzEKo+5rnfFvipGSBbhVjOfx5sqr4/s05v9yPY1o2VxeccUFY0SHPiupUDj1W2hbYY5d62See3IXXg3ZS0tTrWPXL1llPeyt/M30ey4FcOSRKVyo2HbC/uJAsSXBVuT/KER++psZz9vepu37azRTGC7tZggJVrhIJBCCPzEeL8M/vZ26jG9W/Nfua562T0n1aXccyh43V1PJlIYH7itiq3fcDGsz2zCC45lgPw5v4ZUGzg+f1Doa3OAcX+ZRgymOeJtE0ZOTG+M7H8yEYKt1B88iu4yuQ1YmKUpXRApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQGlxK/jtommkOEUb9SegAHUk4AA5k1ze5spuPXiC5UR2Nv4+5Dankc7IJCNgSMkqCcDrvUp2iuVu7yRJHK2tiELb4V7iQZ389EZGB+8/pUn2HYNFK2jSe/cYwFOlVXRkD0Od9964lK2x0kWCGFUUKqhVUAAAYAA5ADoK+6Uqo6FRN72ktIf2kukfvaHKj3YLgVv3Pe7CPQPMvqIH8oxn9RUdNDxIbpLasPJopVAHuJT/AEqQbvD+IxXCl4m1L+9ghW9iRv8Aao+/xBe28/ITE28nkTgvAT6gh1H9+t2zWWNc3EyMxxyURIvoMkk/c1BfE93j4e86fXBJbzL6d1MpP+BNTHch7F2pWvY3SzRpKhyrqrA+asMj+tbFXHApSlAKUpQClKUApSlAKUpQClKUApSlAKrPbTi62otzI5igeYLLJuAqhGYKSN1DMFBPlmrNVQ+I/EglqbZVWS4usxQoQGGSPG5B/Kgy2fagKr2UsheIty4buzPNckEELPLIx7rbm6JGB6Fj6Vauy8pWa5iZssWSXGdRUOukg9AcqNhyBFZeCrEsEccLqyRoqAqcg6FA51Ve0PFJobtDbpqnT8nKNY3PjR/WQ4OdzkLjYE1W8lmyOk0qJ7Ocfhvou8iO4JV0P1RuOYPn5gjYjepN5FBAJALHA3ALH08zVYIXjfbDh9k3d3Fykb4+ndmGeWQoJFRlhdcN4m5+Xmnc7lmiknRU/vHIAJ6AVTe0vbPhayvbLbGVFYa5BCskks3lmUbY6kg56edWHs7x6R7R2tgvfRESi2MC27z2zgEeEHBYjVpkTbIAIrvpxci5NcIsYLWe5URs7RpE6uxeeZkdWyoLEknVGcAY5io/ifxA4NNHJby3ICuHjYFJAQCCGyMbf9RUh2i4nHw+GW91eOdoFUyZVY8jTHqA3CLl2PXnXKLPtCPm2lFks8YeSXMsaK9yXKq7xKI/A/JtJJGAc770Svki9i9/BHtMlxaGyL6pLYlUzsZIM/hsB6cvTaunV5gueKhuMy3Vji3KDVGE0skjIq94Dp8JVhr5bV6D7I9oI+I2qXCDSTkOh5xuPqU/6HqCDVpyTlKUoBSlKAUpSgFKUoBSlKAUpSgFKUoDV4heJBE80h0pGrMx8lUZNUa2s5ZVmv5wRcSxkRof/qQHcRj+MjdiNyTjpXzxbtEl9HFGSojaZpJVB1MtvbsdCyAcnllVAF65xvg1ZYmZlBYaSRuOq56e9cSfB3Fcla7I2jW8c00hIjJ8KfupGNz/AHyc/fPnUTfoyR6pt5ZW1Oo+pnkOIYV+3h9kkPWrjfBfw4seBm3/AHQkY1EHoBsB+tcp452r+YmM8ZbuxN3CT7iOB5BiSXPWUxgqn7oy22RUIl4LP2GuZ0u7hUhMsaqoJR1UFy7CUqrbOA6lFyRtGcc6t3FGtL+M20zvGTvoYmCTryzz+2a0vhvbRx2rBRhg+hhzZBEoVFb1xv8Azk1Zr6yinQxyxrIhG6uAyn9a5byDj3ErPh9nI8UcfzSA6t3bUshAVwsyENIzfmBIXbYE5qc4bfraSi4bhypojZe8SUExLtzDMdjgAsNwB15VMr2Me3JSzkijgJJ7uRHcxsf3WDjK+QPLzqI43bSR3lnbGSOeR5dbW6L3ZZI1LBnZmbEYcIcY3x1xVy6HHO5U+q/kafG+LX7WcbyWD9zC8ba5M627v9ozpz0MhcZ048edqwx3V5MjiKztYMoFZpDKJnXqhkAy4xgFgd8866RxfgUF2F79WOFYYEkiL4sZzpI1feqqeALbXsFsLqUQTRS93EWQujxaThWZSzJoJ25jFcwlHk6knwcr4Tau9434UULyM0Xcx5UQsQVyoJP5wpx7HlXYfhRaGKBiRgSCF8eWY8f0VaqHbixTgt/bcQhzI83eRv3pDbgLhhgDBxtU98FeLSXMd0ZRpZZI0C4xpRIwAMfr+tTdPYcZOm0pSpIFKVE8Z47BaAd4xLtskaAvLKfJUG59+Q6mgJasUsyr9TAe5Az+tUm5fiF79chsoP7OIh7hh/HLyj9o8kedY4ex1guc26SMebSlpnb11OTv7YqLgv8ASqHwiZuHXMVtrZrK4JSMOSxtZwMhAx3MTgHAPIjHWr5UgUpSgFKUoBXyTX1VY7fzH5ZYdWkTypG7A4KxbtPv/wANXH3oDnJ4eI7ibiILmxFyXghDaVlc/tJMdQX16Bvnc8sZ6bBOrqGU5Bz/AIHBH2O32qMaGK5iTQAAqqVH5U28Axy2wD9sdahOGSGzuHEjYhSJ2bJGEzju0GepC8hvkMetVt3LFgwfFTizR2rwISGeM5wcE5bSig+p1k+kZHWvvsBwmxvLC27pEaAAi4icavxe6CHI6MT4tXly57Ub4g8Ve6YHTgmMMF5ae8/DtwT0J1SS+2Kpdh2jurCab5Sdo1clTpxgqDgHB6joedT03Ry3k9HfD/h8MNoe6UAPNcMcdcTuqDPMgKqgZ6VZqp/wjfPB7U5zs+ffvWzVwqt7korlxeSIyLc3CwtM7JFDCNbuMnB1kFs4GSQAFrPfdkrKZcNFhwwcSoWWcMPzd6PHn71sX/ALeedJ5V1OiMi5JCqHIJIA5PsBnyqJ4z2Z7xkWO9uIyQ2IDM5jmAxnYESADIzpbbIqUQQE6WdncTxy8Wmhg8A7r5ku+txl2LHVIh9Nuec1IDhVgHjtIYe+Z4HaO41d81uU3j/E3MWScqRjJB51ij4DFGTbx8Jt0ndHxK2maHSMAuSR3hOWHhIBO+/WpP4dcJWzt5raMlo47hwshAVpjpXvG22wJNaj0TFS/UIrXxXtfwuGNdMNKzBJ3GwDSRgFx6ZBNSVrw1LHiNvKGAt5yUz1W47srHv+5In+ZFqL/wD6FlAsIU/euAf+RGz/AFrmHEO3tzNbQwljrikicHnqMfL7ZCHFdR2uGeq6wXt3HChkkdURRuzEKoHqTXEbL4icShz308ZfB8M0Y7ps9UdNJHsc4rNZ9pEuNEswkvbwltCMUjtLcqMkqc6AACPGcvSNRPYuq6apSzJe/PsX267Rz3QPyo7mDGWuplxlfOKNsZH8T4Hoa1ezZs27yS3lWeTOmWbX3kjN5M/l5AeHyqm8RuZroM00iSKvMnKWUB6YB3nfy1ZJ6J1qa7JdmbqOBxbholcl5J5VVbi6bGwiiPhgToDJuM5010Zyx8X45bWgBuJkjzy1HxN7KMk/pWGa8eOWOTWsltMyqNgDCzj8Mhh9aMdjncEiuZ9iOCslyeIXZFy3OP8AGjdkfJyXDsvjXkByzn0q9cKcXlncxoHUCW4WPUACCG1pjBIOmQ9CdxUEm/2vTNpI4+qLRMvmGgcOMfoR96vKNkA+dc94/fiXhM8/LVau3sxTcfY5H2q+WX7NP7q/0FSiDYpSlSBSlKAVxn4l9pDBDLbzF1u1uxLACGKSwA+HDfSB3ZKlRvkHbeuzVA9spzFZyyoIzKqkx95p0mT8gBbYE9PXFAcv7I9slSzCxxs8pY5ZtlJAxnnyAA8gANzVU7W9rGv3WGMIza8luSDQN29huSx6DbA5wV7droIRpVRh+JEHVgGzvlvqRS2SV3yftWPh30lYY9mHjdtg2/hQdRGDuRzYgZ22rl2WWWQhKbtFXZt3t7JGjyyMzuTs7/U7Efhkg+SeLHQFR+basWlu0jBR1/wHUmrRLw/Wdc7tIRkn8oHU+u55mnDbYBSBtlQPbUCT/WuHUVsHoUvDKjklPCZ1v4I3eLP5c8gzyRb7tGW0sPdZAcjprTzro5OK4r2W4vHFGHyyqmnvSg1SWcwUJ3wX88MiqNa9QAeYNdAue1jQQiaSMMhAYSxHXBMvmrc43x0fbbGetVxkp7fVdmYakHCVmWaO5RmKBgWCq38r5wR5jY71Hdouz8F/GI5Q2VJZJEJSSFsY1Iw5f0NQ8EMV4IuIcOnGV1eDP4Uqt+0jdecTHAORyKg4NStt2lgLd1Kfl5v7ObCMfVGPhkHqpNdWOSup2Cu9ARuMXrLsGGwDJ1UHORkbZzV1traOGNY0ASNFwByCqP8A9zrBe8YtoF1yzwovmzqB/Xeue9o+26cQ/wBisI5LhSw7+T9nCIxuULn8rEAE/u5xnNTZsjCID4n8Sj4uwEMqC2ttQD7s1zM2AREOqgD6ztzIzioYQWgtXjt4IiCsZZn8VzETvGxYHARjgg+HTyYDINY+J8TltnVfmfn1css8IQ/KgAfRE3RwM7pjG3tWtdXDRSpKp7yGZNUayaNc0bsRNExxjOQQxzsAPSrFjBy77n1b8Q7xlgbdXKlWOcso3w2QAWICttnZxnepZ7NWOgBF1soG2FWUfsHOP4/AcdJDVS4igtpGVclFKPG65XMcmHRs7qWYFQcgbR1cFYSxg9HUEemRnP2rDWj8KcZLY+j0E3rKE6VTLSw/2+zJThfC77T/AOozzrCbdJCkbLH3MLKDlBGARGMjBbOv25117hd5HeW0cy4McsYPPIww3GR5biubdibhPFbOAUuQ8qq3iXvAdF5GQefjAcDyc1P/AA3neJ7qxlkjeWKQS/hjSqrcb6dOBowQTj+Mbmt6dz5yUXFtPgpXCbWHSUawtjokkTSZUEyKjkBXDMPGAByG/OpvsqO7v5Y4oJIYmhV2RnyiuG0oyDrkbEjlgedafajhwh4jcIsNs5l0TKJLhraZmcFZCjDAK6l5E5B9DWi0E9lcW9yLV/qKFVbvBKJRjAk04yOYDPg486Mglu0HgsryzHMzxxxjzS7kVgP80g/krq0aYAHkAP0rm/GOHNLxTh55RO+qQHYmS1VpIB7+J66ZRAUpSpApSlAflYp4lkUq6hlPMMAQfcGslUj4gduVsF7iHEl448K81hU/nk9PIczR4Ooxcmklds5p8TeFxx3/AHCy6k3maLSi92zHwplQCRjJAPIYFQE6bZHNdx09x7GvsBizSOxeVyWd2+p2P9B6V+TyBVYnoD/Ss05dTwfU6TSqhR+bd5b99jDdPqQAf7zAHsdyf0zWKbiABKRLrb02Ue5rWntpHMYVsJpwSOYGPHv+grIpVWMOMAbqgIzL7n/SllYiVWcm/wDXZX+l8fkz8Bv7mKZZvDuwTH5XU8wSPy+R6Heum8CuXtD3tqC0BP4ttsGQ/nCZ2B/hOx5gjNct705w7bkfQm+nyJPmOddK7J3IniDnaVPw5MbBsDwHHkQQR5bivP11SdG1aGOH5+pkqaeMsNtrz3v74JpOApOTeWGYXYkFrYiFgw/JNbyfhuR13B8hvmsF1xDigTurm1trmPzlgmjyfMhVljH2r94Dw2e4uL0Q3L25HcgoUWWKYPGcsyNvvjTkEfTUXafPJJbxxtZgztOpfN0qxvA5TGgT/mI2IAr06E/i04za3VzxKkOiTiuCM4kFXBjs+HwM8kUeoQTzMhkcLqVpIliTGSd6+rx1lnmtAji1t3K9yrd2tw4GXkuH56PTYHzr5Xgl3dPcw3ARVhfTKIEa4mTOGSRO9lLAMNwy5IwdqqvbiUSyd1DeT3URMehpXwDhMyZGANiQMkbYIqxtIiEJSdkbd5N81MI++V4kwirCvdQQ82ZYsc+UeW6nzFYJiYop4salgdZVyokPdXI0TL4vNhHv71pcMglt4osaQW7wkk5IJIAwo3bZfI1PdkuHQXNxL3+pvCiHVqAk7w8ykZy4TSPDnOXXOAKojJuo3wepXpQjpFFq0k07+qvYrXF455IbV1jfXpmTUiMEKpIxGhh9QVGI2yANqnOzl8GiSMhlZY1PiGAy+YPlV2tuDzKLNogCiQhpGKMI1h+XAeMupLHJGdCgZ3znOarHAezl5NA0ttaPKjGQa3KW4kXURhVJyB/4ztTUQc42SuceF6iNCo5SlZWNzh93mOVojqe1eO7THVR4LpP5o8GrxcXSwX9ndiSJYpwYSMYknMoBjbV+cLpTnyyfOqJ2Ljltr0LeQ/KJ3coJmcjvhIAuhWbY4x59KlLK/juLX/02KJri7gMkcZVAVg7tysMhlPhQBAm4OTjFWU01FJ8GXVyjOtKUXh5/O5cu2vZiWeZbqKO3nIiEbwTqMOoYsDHJg92+WI5YNUa9teFRAx3Nvd8OLbEfiLCxPk6Fleu3JnAzz/1pIgYYIBB6HcGrDKcg4VxxZWtba3la7ngu0xIoJLW2kgvI2MD8OQqSeZSuxVgt7aOMYRFUfwgKCftWepApSlAKUr4dgBk/+KArXbvtOvDrYyABp3OiFP3nI5n+FRuf+9cEkufE8ksuqV2LO7HxMx/oPIdKku3XH34jcPcKMxLmOBTyWPPicjzYjPtioE2S6dTMzDGThgq49ANqpnK+D3dBQdKPX05avnZI2BfR6tOpeWc5GNulRksnfu6asLqXfY6sbLseg/1rPw+1i1RvIe7WRlALeIRKfzb9Tj7ZqR47bWgmC25eVdO77MA2fp1YwR/Q9aq60pqKTu/t9y6dWdW0ZW727p/qflvBpG7Mx9dgPYDYVq8UsNY1LtINweROOhr8jhkRVXvWLE4VQuok9FA3ZvtU3a8JV9MF2txHczCPu4lifEau28jHnIdIfCgYB5nPLuMW3dHWp1VGFLomnfti/wB82K+k2pA+pYw31HGXZuoFWvsLxFElcM4VHjG7kLl42x164apDs/8ACyQK0l3IttAruVDaWmVScDUx8CZGPM1ceznYmzRluGiXSGkEYkGt5B9MbMz9SASFAA3quvQVaEoN4Zhlr10qyu8ffn3YxR60kW4hYLKBjJ3WRCc6HA5jO4I3HTqDS+Ff7DdxfOgYaSZ1ki3YmTLOMD8TAdYtORzL71b17OzXCPJYz/Lazl7aVNRtnJ3CnnFkb4wR5VznjLS2k7wSo0cufrOZJJxkjUjkfQSNjj7Vj0tHUae8XJSitvfBH9jUu7fSyxdse0qXDzMiG3W4SONyfFcTJGxICqP2ec4O52A5VTzdBVEcaBVGwAAeRgdzvuBn01H2r7Wyck5DKSCSqqZZnUbkkbkD1O3oKn37G3iIjELbRuyIWz3spEikxsW5AFgFwORNapNyTk8rfyRpXwtNhYb+rf4/QrT2crHuk/8AkSeFI1y8rn132GPM7Y5V1uDhENtLBaOYxGiuc96FdI1tdLjSN1JeR2Lczkfbj3CLKMzQrcSSQp4yZo1LsXVubDOcAnTt/wBa6PwyzsPlPm5LVzcvayvFJOTIJWQBT3as5I8ciYBGTq2q+nFW3PN1dRzksWXv6GO8+JsSLY29m6ahgOzBhFCpUogI5sVyGIH7nPeus8AhiS3iWJg8ekEPz7zV4i33JJ+9ecuzyzcLilaZJopp45hEADG4eMDDOzDwRgsT4DkkDO2K9GdnITHaW6FdJWGIEctJCDI/WrkkjI07XZvTwq6lXUMp6EAg/Y1isrGKBdMUaRrzIRQoJ88CtqlScilKUApSlAKUpQCsU8QdWU8mBB9iMVlpQHnrjnw7v7PYQi5gTOHjOZNPMZj5nA5gZqrcRmDxYU/UyqehXJwQR0r1Ziqt2t7C2fElJeMJN+WZABIpHIn98eh/wqt003dG+j4hUhFwllNWOGJcQJDPE9sZJ32ibAKqunA3/LpOT67Vit9Wka9OfTlV2i+H11Essc1ol0zE93KkioAMYAIYgx4O+wNc/h+YSWW2kGuSMsn4eGGobHxDbHqazRi05XTWeXv6HpaXVUnUbV87fz/wvfw6t44oZuJSmVZSsqwbBEaNM50SEHxEqc8jgbA10Xs7wOOGQTyTtcXTxj8R31YQnViNfyR58ueN64pFPcLaLYPMY4ceOGHMjynUWJYnOgb7gYG29R13aoQvOMIdm7xnlH8OrOlPYZPpVrqxwkYJaKtUbnPDfff+D0ndwlnjyyhQxJQqrGRh9GCeWNzsM8qiOKDXJ3V34Y3lRraVDjupFXwBj0kzrIzlTnT6HzxcSz2s8V0ksiFGXQzEu48yqtuwxzyAPFjFda4rx6C/a2NqXu+4YM7lu5jEg3i1qQATrwx0jYJgc6SlGMepuyMkqU4z6LZNPtpxxZhGvO6huUX5mPUInjUq8hYDmmg5Zc4BGxwRnD2n1cTvZ5LZ0QQxmHvMBu8kR25Hko/XYipDg/CDCAZJO8cBgDpCqokbVJpUdWY7k5JwPKvzi9/DaRHLCJcHBC5C+yqQc/4V41bxTrbp0Y32s/3xY9CjpHT+eTs173IvsrxtOGNdzTRgERxxtBEC8jOGZtetiTIO7OpmOAMgY5Vae0PFknjitbWVGhjETzSDD6ViZSiAg4Eh0ZPkB61SOyq3M0jyP3bBmcSse7YyIQNAwN+Xrj0NffbbjMVnB8nAEWWTbSmFESvzYgciRsOvWtE9ZUm/gRSu7ZWy7lUdOv8AJJ48932KNnKmZMlg+QBnYu5BT7jB28xVktuKXNsyLqKGBy6xyorCF2UjIDctjnY4yAedQLFkiUgBH1RjfOAyEDUQfPGSK3OJ8RuXuPmnWJipiONwpEecAqck5J8+eK3LrTxtn+DbZKKUo9UbJv1zny4Pvi15NdPreSSad3RR1ZiT4EReSjODgDHvXpezD92mvBfSurHItjxY++apvYnsqQw4jdKPm5FXCY8NsmNlGfz45sfYYq9VfTUkry3PJ1VaNSS6VZJWP2lKVYZhSlKAUpSgFKUoBSlKA/Kj+N8UjtIJLmU4jjUsepPkB6k4A96kar3brgr3tjLBGQJDoZNWylkcMFPocY+9GSrXyco4320urwEyO8MRJCwREqzD+OT6m9caVH+NVtbgkaVwi/ux7ZPq4GSfRR962u1HApVImuba6jC4Q40lCWbYawcbk4zUcmsDCBYVxvp8UjD1c/6VgmpSy9/PZH02njBfLSs0uVu/XsZZcRjDERg/lxlm9kG592J9hWrdXLqMxpoOVUNJhpDk42HKP7VmigVdwNzzJ3J9yd6x3A1Oi+rNnywMD/EipjFJ5yaalOXTvZ7K35NGcqQdLamc6dTAlv4zk+nlUhwu7e1fXCdJwARzVwOQYdffnUTBPrmOCSqgqM7k9Sc1vFcjBr29LpYTotTjdPhnxfierl/ULodrbW78svfCO2SSyJFLGyO50hgQ0Zb1JwR96q3bbjT3hZIyO4QtpGATMRsWyeXUDHvVf4hII1xqODyUgNn7mtfh07OANR2/LgEAevWsFLwbS0dT1JcYXZ99zuXiFepRs3zv3XYt/EO0DBdNi5jVly8jDXJM5A31HcY5Z/SqPZo0khLt4iT4mySWwf1O364qfQEDf/pWG2ixPz2YFhsN2Gx36bVoq6Cnp6V4LPL5fqTotVLUalQm8PbsiY4dwKXiE8VpGV1MWdmfJAVRklsbnJI+5rrHYz4awWemS4/2idGJRiWKKPykRk4DDz35bVF/BrgpLy3zDbHcxeoBzMw/mAX+Q11WssI2SN2urOVVqLwsfY/aUpVhhFKUoBSlKAUpSgFKUoBSlKAUpSgIrtDwaO9tpLaTIVxzHNWByrD1BANcI7QcBueHvouF8OcLKM91IPf8h/hP2zXorFY54FdSjKGU7EEAgjyIPOuZQUjVpNZPTyvHZ7o80VG8VnMYZuujA92b/tXceOfC6zmy0Ba2kP8AZ7xE+sZ2/TFULh/ZOWO7uLa6jzps7pg6gmOQFQqMueoydjuDVSptPyPVqeKQqUpWxIoHCLbQuTzP+XpW8Tjc/wDiphuynEERH7gyq6IweEh1IcA7jIIO9b3ZbsVc3l2sUsLRwxNE82sgEqckIACclsdeQ38q9yNelCn8r2PjpUak6nzIsXw7+G1rd24vL2NpDKW7tCzIEiBwrYGDlsZ36EVCfFbsRZ8M+XmtdSNJIy91ksCoXJdSdxjYEbg6672qgDA2GPYCua/GPgrXLWPd7SmaSNS2e7CvGWIbG4P4Yx9685TvPqb5N7jaNl2OQK2ehFZ7Gwe6uILeM4lkkAU/ujfWx9AmT9qs6/DriHX5cDz7wkD7Bc1bfhT2NVFTiEx1SHX3IAwqoSVD77ksNxnkDW+tqabg4p3bMdGhUjNSeLHReEcPjtoUgjGEjUKB6DqfU8z71u0pXmG8UpSgFKUoBSlKAUpSgFKUoBSlKAUpSgFKUoBXyRmvqqt8SOMtZ8PmkTV3jDu0KkAq8nhVsnljnQEL2WmjgsFaSUCJGmCu5ChYxM4jGTzwgGKw/DjtjaTyTRais800rgsNKSqDojVDnciNE2ODXCH4vIyrHcFpI1VVVWzmDGcaM7e4Ox61v33E7aNEdE76UoBqcFEjI6qg5uM884GwHKkYrdsSlxY9YVT/AIkTKIrdNRWRrmFkI+pViOuVvYRh8++OtcWs/inxZQqLOzAAf7uJ2OOQY6f+9RfajtXf38yzv4XWMIBEcALjx4GTjUeY9vKhJ3Ptg8gsLgwjL902Ohwdjj10E1Tu2fxDbu44OH9/FDH4TMFCa1UAIE1DIX12ziua8X7Y8UuIzFNO+hsZUKqasYxyAPTPvUdacSn8X4siqB4vG+/oATzNRFJbkyd9j0X8Je081/aP8wdUsUmjXjSXUgFCQORwfvtV8rxpaz3GToMiqxGdJYKcefn7mrn2D49xm3kAt9c6+LMJ1yqxI5kj6Dy3yKk5PTFKwW7NoUuMPpBYDfBxuB96r/De0Ektx3ZjAUnYjPUZGCRh8dccj5dQLPSlKAUpSgFKUoBSlKAUpSgFKUoBSlKAVocX4ZFdxPBMgeNxgqevkc9CDuDSlAc34l8FoXP4V5Mg6K6pKuPI8ifvUFdfBO61eCe2YAbF1kB/5dwP1pSgNn/2r4hHGVQcPZsfU/fMR7KR3f6isHD/AIccTRHWSG0kdjkMe7Cj0IEYYD+6RSlBc6J2Z7F20FuEmtbUzMPxdCs6E9NJky2P9a1L34VcLkbUI5IyefdyuoP2yaUoCKv/AIJ8PkHhluUP/EDj/MKcJ+FEloR8vxW8jUHOlcBT7rnSfuKUoDpaDAAJz6+frWCOxiVtYRQ2++ADvz/Xr50pQG1SlKAUpSgFKUoBSlKA/9k=" alt="Benjamin Franklin Plumbing" />
+      <!-- ═══ MINUTEMAN LOGO — REPLACE THIS PLACEHOLDER ═══
+           When the Minuteman logo arrives, uncomment the <img> below and
+           remove the <div class="logo-mm-placeholder"> line. Use base64 so
+           the image ships in the HTML (same pattern as the BFP logo above).
+      <img class="logo-img logo-mm" src="data:image/png;base64,PASTE_HERE" alt="Minuteman Heating & Air" />
+      -->
+      <div class="logo-mm-placeholder logo-mm">MINUTEMAN</div>
+      <div>
+        <div class="company-name">Benjamin Franklin Plumbing</div>
+        <div class="company-sub">Arlington · Monthly Performance Big Board</div>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="header-date" id="dateMain"></div>
+      <div class="header-day"  id="dateSub"></div>
+    </div>
+    <div class="header-right">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>At/Above Goal</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Below Goal</div>
+      </div>
+      <div class="live-badge">
+        <div class="pulse"></div>
+        <span>Live · Refresh in <span id="countdown">60:00</span></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="summary-bar" id="summaryBar"></div>
+
+  <div class="table-panel">
+    <div class="table-header">
+      <div class="table-title">Technician Scorecard — Ranked by Monthly Revenue</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="page-indicator" id="pageIndicator">
+          <div class="page-dot active" id="dot1"></div>
+          <div class="page-dot" id="dot2" style="display:none"></div>
+          <span id="pageLabel"></span>
+        </div>
+        <div class="month-tag" id="monthTag"></div>
+      </div>
+    </div>
+    <!-- Fixed column header — never scrolls -->
+    <div class="table-head-wrap">
+      <table><thead><tr id="tableHead"></tr></thead></table>
+    </div>
+    <!-- Only tbody scrolls -->
+    <div class="page-viewport" id="pageViewport">
+      <!-- Page 1 -->
+      <div class="page-view active" id="page1">
+        <table>
+          <thead><tr id="tableHead1"></tr></thead>
+          <tbody id="techBody1"></tbody>
+        </table>
+      </div>
+      <!-- Page 2 (only shown if more than 12 techs) -->
+      <div class="page-view" id="page2">
+        <table>
+          <thead><tr id="tableHead2"></tr></thead>
+          <tbody id="techBody2"></tbody>
+        </table>
+      </div>
+      <!-- Progress bar -->
+      <div class="page-progress"><div class="page-progress-fill" id="pageProgressFill"></div></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-note" id="footerNote">⟳ Refreshes hourly · Source: ServiceTitan &amp; Google Sheets</div>
+    <div class="powered">Powered by <span>ServiceTitan API</span></div>
+  </footer>
+
+</div>
+</div>
+
+<script>
+// TODO: After deploying Code.gs as a Web App in the Arlington Apps Script project,
+// paste the new Web App URL here (Deploy → Manage Deployments → copy URL).
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbwksPhNUCh62Sh8iY2Mso9gziDu-kjRVlKXekJ8w11Cw7VTAZ96bVr7VuGv8SQm7ZBO2g/exec";
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS  =["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const COLORS=["#1A6DB5","#0369A1","#15803D","#B45309","#9333EA","#C2410C","#0E7490","#BE185D","#4D7C0F","#4338CA","#0F766E","#6D28D9","#B91C1C","#0C4A6E","#166534"];
+
+// AUTO-SCALE
+function scaleToScreen(){
+  const s=document.getElementById('scaler');
+  const sx=window.innerWidth/1920, sy=window.innerHeight/1080;
+  const sc=Math.min(sx,sy);
+  s.style.transform=`scale(${sc})`;
+  s.style.left=((window.innerWidth -1920*sc)/2)+'px';
+  s.style.top =((window.innerHeight-1080*sc)/2)+'px';
+}
+scaleToScreen();
+window.addEventListener('resize',scaleToScreen);
+
+// HOLIDAYS
+function observedDate(y,m,d){const dt=new Date(y,m,d),dow=dt.getDay();if(dow===6)return new Date(y,m,d-1);if(dow===0)return new Date(y,m,d+1);return dt;}
+function memorialDay(y){let d=new Date(y,4,31);while(d.getDay()!==1)d.setDate(d.getDate()-1);return d;}
+function laborDay(y){let d=new Date(y,8,1);while(d.getDay()!==1)d.setDate(d.getDate()+1);return d;}
+function thanksgiving(y){let d=new Date(y,10,1),n=0;while(n<4){if(d.getDay()===4)n++;if(n<4)d.setDate(d.getDate()+1);}return d;}
+function getHolidayMap(y){
+  const m=new Map();
+  [[observedDate(y,0,1),"New Year's"],[memorialDay(y),"Memorial Day"],[observedDate(y,6,4),"Independence Day"],
+   [laborDay(y),"Labor Day"],[thanksgiving(y),"Thanksgiving"],[observedDate(y,11,25),"Christmas"]
+  ].forEach(([d,n])=>m.set(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,n));
+  return m;
+}
+function dk(d){return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;}
+function isWknd(d){return d.getDay()===0||d.getDay()===6;}
+function isWorkDay(d,hm){return !isWknd(d)&&!hm.has(dk(d));}
+
+// WEEKS
+function getWeeksForMonth(year,month){
+  const weeks=[],dim=new Date(year,month+1,0).getDate();let wd=[];
+  for(let day=1;day<=dim;day++){
+    const d=new Date(year,month,day);
+    if(d.getDay()===0&&wd.length>0){weeks.push({weekNum:weeks.length+1,dates:wd});wd=[];}
+    wd.push(d);
+  }
+  if(wd.length>0)weeks.push({weekNum:weeks.length+1,dates:wd});
+  return weeks;
+}
+function countWorkDays(dates,hm,cutoff){return dates.filter(d=>{if(!isWorkDay(d,hm))return false;if(cutoff!==null&&d>cutoff)return false;return true;}).length;}
+function holsInWeek(dates,hm){return dates.filter(d=>hm.has(dk(d))&&!isWknd(d)).map(d=>hm.get(dk(d)));}
+function getCurWkIdx(weeks,today){for(let i=0;i<weeks.length;i++)if(today>=weeks[i].dates[0]&&today<=weeks[i].dates[weeks[i].dates.length-1])return i;return -1;}
+
+// YTD
+function countYTDWorkDays(startDateStr,holMap,year){
+  if(!startDateStr)return null;
+  const today=new Date();today.setHours(0,0,0,0);
+  const jan1=new Date(year,0,1);
+  const start=new Date(startDateStr);start.setHours(0,0,0,0);
+  const from=start>jan1?start:jan1;
+  if(from>today)return 0;
+  let count=0;const cur=new Date(from);
+  while(cur<=today){if(isWorkDay(cur,holMap))count++;cur.setDate(cur.getDate()+1);}
+  return count;
+}
+function countWorkDaysInYear(holMap,year,upToToday){
+  const start=new Date(year,0,1);
+  const end=upToToday?new Date():new Date(year,11,31);
+  end.setHours(0,0,0,0);
+  let count=0;const cur=new Date(start);
+  while(cur<=end){if(isWorkDay(cur,holMap))count++;cur.setDate(cur.getDate()+1);}
+  return count;
+}
+
+function initials(n){return n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');}
+function fmt(n){return '$'+Math.round(n).toLocaleString();}
+function fmtK(n){return n>=1e6?'$'+(n/1e6).toFixed(2)+'M':'$'+(n/1e3).toFixed(0)+'K';}
+function ordinal(n){if(n===1)return'1st';if(n===2)return'2nd';if(n===3)return'3rd';return n+'th';}
+
+// ── LIVE DATA STATE ──
+// Populated by fetchBoardData() from Google Sheet
+let liveData = {
+  techs:    [],
+  settings: { annualGoal:0, convGoal:65, monthlyGoals:{}, companyYTD:0, companyMonthly:0 },
+  lastSync: null,
+  loaded:   false,
+};
+
+// ── FETCH LIVE DATA FROM GOOGLE SHEET ──
+async function fetchBoardData() {
+  if (!SHEET_URL || SHEET_URL === 'YOUR_APPS_SCRIPT_URL_HERE' || SHEET_URL === 'ARLINGTON_APPS_SCRIPT_WEB_APP_URL') {
+    console.warn('SHEET_URL not configured — using localStorage fallback');
+    loadFromLocalStorage();
+    return;
+  }
+  try {
+    const res  = await fetch(SHEET_URL + '?action=getBoardData');
+    const data = await res.json();
+    if (data.status === 'ok') {
+      // Legacy flat shape (kept as fallback if per-company sections missing)
+      liveData.techs    = data.techs    || [];
+      liveData.settings = data.settings || { annualGoal:0, convGoal:65 };
+      // NEW: per-company sections from the dual-company backend
+      liveData.plumbing = data.plumbing || { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+      liveData.ac       = data.ac       || { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+      liveData.unmappedTechs = data.unmappedTechs || [];
+      liveData.lastSync = data.lastSync;
+      liveData.loaded   = true;
+      document.getElementById('footerNote').textContent =
+        '⟳ Last sync: ' + (data.lastSync ? new Date(data.lastSync).toLocaleTimeString() : 'Unknown') +
+        '  ·  Source: ServiceTitan & Google Sheets';
+    } else {
+      console.warn('getBoardData error:', data.message);
+      loadFromLocalStorage();
+    }
+  } catch(err) {
+    console.warn('Fetch failed, using localStorage fallback:', err);
+    loadFromLocalStorage();
+  }
+}
+
+// Fallback — use localStorage data if sheet unavailable.
+// Note: localStorage doesn't know about company assignments, so on fallback we
+// show an empty AC page and put everything under Plumbing. The Big Board is
+// expected to run against the live sheet, so this is just a graceful "no data"
+// state rather than a correct offline experience.
+function loadFromLocalStorage() {
+  const stored = JSON.parse(localStorage.getItem('bfp_techs') || '[]');
+  const shown = stored.filter(t => t.shown).map(t => ({
+    ...t,
+    monthlyRev: 0,
+    ytdRev:     0,
+    weeklyRev:  [0,0,0,0,0,0],
+  }));
+  const empty = { techs:[], settings:{annualGoal:0,convGoal:65,monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+  liveData.techs    = shown;
+  liveData.settings = { annualGoal:0, convGoal:65, monthlyGoals:{} };
+  liveData.plumbing = { ...empty, techs: shown };
+  liveData.ac       = empty;
+  liveData.unmappedTechs = [];
+  liveData.loaded   = true;
+}
+
+// ── PAGE ROTATION — dual-company (Plumbing ↔ AC) ──
+// Page 1 = Plumbing (30s). Page 2 = AC (30s). Always rotate.
+const PAGE1_DURATION = 30000; // Plumbing page duration
+const PAGE2_DURATION = 30000; // AC page duration
+const FADE_DURATION  = 800;   // 0.8s fade transition
+const MAX_PAGE1      = 20;    // raised; dual-company display — all of one company's techs fit on its page
+
+let currentPage    = 1;
+let totalPages     = 2;  // always two — one per company
+let pageTimer      = null;
+let progressTimer  = null;
+let progressStart  = null;
+let progressDuration = PAGE1_DURATION;
+
+function startPageRotation(_numTechsIgnored) {
+  totalPages = 2;
+
+  // Always show both dots — we're always rotating companies
+  const dot2 = document.getElementById('dot2');
+  if (dot2) dot2.style.display = 'block';
+
+  showPage(1);
+  scheduleNextPage();
+}
+
+function scheduleNextPage() {
+  if (pageTimer) clearTimeout(pageTimer);
+  const duration = currentPage === 1 ? PAGE1_DURATION : PAGE2_DURATION;
+  progressDuration = duration;
+  startProgressBar(duration);
+  pageTimer = setTimeout(function() {
+    const nextPage = currentPage === 1 ? 2 : 1;
+    showPage(nextPage);
+    scheduleNextPage();
+  }, duration);
+}
+
+function showPage(pageNum) {
+  currentPage = pageNum;
+
+  const p1 = document.getElementById('page1');
+  const p2 = document.getElementById('page2');
+
+  if (pageNum === 1) {
+    if (p1) p1.classList.add('active');
+    if (p2) p2.classList.remove('active');
+  } else {
+    if (p2) p2.classList.add('active');
+    if (p1) p1.classList.remove('active');
+  }
+
+  // Flip company theme to match the visible page
+  applyCompanyTheme(pageNum === 1 ? 'plumbing' : 'ac');
+  updatePageIndicator();
+}
+
+// Swap header branding, CSS theme, and summary bar to a specific company.
+function applyCompanyTheme(company) {
+  document.body.setAttribute('data-company', company);
+
+  const section = liveData[company] || { techs:[], settings:{}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+
+  // Header text
+  const nameEl = document.querySelector('.company-name');
+  const subEl  = document.querySelector('.company-sub');
+  if (company === 'plumbing') {
+    if (nameEl) nameEl.textContent = 'Benjamin Franklin Plumbing';
+    if (subEl)  subEl.textContent  = 'Arlington · Plumbing Performance';
+  } else {
+    if (nameEl) nameEl.textContent = 'Minuteman Heating & Air';
+    if (subEl)  subEl.textContent  = 'Arlington · AC Performance';
+  }
+
+  // Rebuild the summary bar with this company's numbers
+  buildSummaryBar(section);
+}
+
+// Build the summary bar using a specific company's data section.
+function buildSummaryBar(section) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const year  = today.getFullYear();
+  const month = today.getMonth();
+  const holMap = getHolidayMap(year);
+
+  const settings = section.settings || { annualGoal:0, convGoal:65, monthlyGoals:{} };
+  const annualGoal = settings.annualGoal || 0;
+  const convGoal   = settings.convGoal   || 65;
+
+  const coYTDRev     = section.companyYtdRev     || (section.techs||[]).reduce((s,t) => s + (t.ytdRev||0),     0);
+  const coMonthlyRev = section.companyMonthlyRev || (section.techs||[]).reduce((s,t) => s + (t.monthlyRev||0), 0);
+
+  const monthNum      = month + 1;
+  const monthlyGoals  = settings.monthlyGoals || {};
+  const coMonthlyGoal = monthlyGoals[monthNum] || monthlyGoals[monthNum.toString()] || 0;
+
+  // YTD projection from elapsed work-days
+  const elWD     = countWorkDaysInYear(holMap, year, true);
+  const totWD    = countWorkDaysInYear(holMap, year, false);
+  const dailyAvg = elWD > 0 ? coYTDRev / elWD : 0;
+  const ytdProj  = Math.round(dailyAvg * totWD);
+  const projVsGoal = annualGoal > 0 ? ytdProj - annualGoal : null;
+
+  const mDiff = coMonthlyRev - coMonthlyGoal;
+
+  const sb = document.getElementById('summaryBar');
+  if (!sb) return;
+  sb.innerHTML = '';
+  [
+    {label:'Annual Goal',    value:annualGoal?fmtK(annualGoal):'Not set', cls:'blue'},
+    {label:'YTD Revenue',    value:fmtK(coYTDRev), cls:''},
+    {label:'YTD Projected',  value:fmtK(ytdProj),
+     cls:projVsGoal===null?'':projVsGoal>=0?'pos-c':'neg-c',
+     vc:projVsGoal===null?'':projVsGoal>=0?'pos':'neg',
+     sub:projVsGoal!==null?(projVsGoal>=0?'▲ '+fmtK(projVsGoal)+' above goal':'▼ '+fmtK(Math.abs(projVsGoal))+' below goal'):'Avg: '+fmt(dailyAvg)+'/day'},
+    {label:'Monthly Goal',    value:fmt(Math.round(coMonthlyGoal)), cls:''},
+    {label:'Monthly Revenue', value:fmt(coMonthlyRev), cls:mDiff>=0?'pos-c':'neg-c', vc:mDiff>=0?'pos':'neg'},
+    {label:'Monthly +/–',     value:(mDiff>=0?'+':'')+fmt(Math.round(mDiff)), cls:mDiff>=0?'pos-c':'neg-c', vc:mDiff>=0?'pos':'neg'},
+  ].forEach(function(item){
+    sb.innerHTML += '<div class="sum-card ' + item.cls + '"><div class="sum-label">' + item.label + '</div><div class="sum-value ' + (item.vc||'') + '">' + item.value + '</div>' + (item.sub ? '<div class="sum-sub">' + item.sub + '</div>' : '') + '</div>';
+  });
+}
+
+function updatePageIndicator() {
+  const label = document.getElementById('pageLabel');
+  const dot1  = document.getElementById('dot1');
+  const dot2  = document.getElementById('dot2');
+
+  if (label) {
+    label.textContent = totalPages > 1
+      ? `Page ${currentPage} of ${totalPages}`
+      : '';
+  }
+  if (dot1) dot1.classList.toggle('active', currentPage === 1);
+  if (dot2) dot2.classList.toggle('active', currentPage === 2);
+}
+
+function startProgressBar(duration) {
+  if (progressTimer) cancelAnimationFrame(progressTimer);
+  const fill = document.getElementById('pageProgressFill');
+  if (!fill) return;
+  progressStart = Date.now();
+
+  function step() {
+    const elapsed = Date.now() - progressStart;
+    const pct = Math.min(100, (elapsed / duration) * 100);
+    fill.style.width = pct + '%';
+    if (pct < 100) progressTimer = requestAnimationFrame(step);
+  }
+  fill.style.width = '0%';
+  fill.style.transition = 'none';
+  progressTimer = requestAnimationFrame(step);
+}
+
+// ── RENDER ──
+function render(){
+  if (!liveData.loaded) return; // wait for data
+
+  const today=new Date();today.setHours(0,0,0,0);
+  const year=today.getFullYear(),month=today.getMonth();
+  const holMap=getHolidayMap(year);
+  const weeks=getWeeksForMonth(year,month);
+  const curWkIdx=getCurWkIdx(weeks,today);
+
+  // Summary bar is built per-company in buildSummaryBar() which runs on page flip.
+  // Here we only set the date labels and prepare both company tech arrays.
+  document.getElementById('dateMain').textContent=`${MONTHS[month]} ${today.getDate()}, ${year}`;
+  document.getElementById('dateSub').textContent=DAYS[today.getDay()];
+  document.getElementById('monthTag').textContent=MONTHS[month]+' '+year;
+
+  // conv goal for row-level color coding comes from whichever company a row belongs to
+  const plumbingConvGoal = (liveData.plumbing && liveData.plumbing.settings && liveData.plumbing.settings.convGoal) || 65;
+  const acConvGoal       = (liveData.ac       && liveData.ac.settings       && liveData.ac.settings.convGoal)       || 65;
+
+  // Sort each company's techs by monthly revenue descending
+  const plumbingTechs = [...((liveData.plumbing && liveData.plumbing.techs) || [])].sort((a,b) => (b.monthlyRev||0) - (a.monthlyRev||0));
+  const acTechs       = [...((liveData.ac       && liveData.ac.techs)       || [])].sort((a,b) => (b.monthlyRev||0) - (a.monthlyRev||0));
+  const allTechs      = plumbingTechs.concat(acTechs); // kept for backward-compat downstream lengths
+
+  // Holiday footer
+  const mHols=new Set();
+  weeks.forEach(wk=>holsInWeek(wk.dates,holMap).forEach(h=>mHols.add(h)));
+  if(mHols.size) document.getElementById('footerNote').textContent=
+    `⟳ Refreshes hourly  ·  🎌 Holidays this month: ${[...mHols].join(', ')}`;
+
+  // ── SPLIT TECHS INTO PAGES ──
+  // Arlington: Page 1 = Plumbing techs, Page 2 = AC techs.
+  const page1Techs = plumbingTechs;
+  const page2Techs = acTechs;
+
+  // Build table headers for both pages
+  function buildTableHead(headId) {
+    const thead=document.getElementById(headId);
+    if(!thead) return;
+    let th='<th>#</th><th>Technician</th>';
+    weeks.forEach((wk,i)=>{
+      const isCur=i===curWkIdx;
+      const wd=countWorkDays(wk.dates,holMap,null);
+      const hols=holsInWeek(wk.dates,holMap);
+      th+=`<th class="${isCur?'wkc':'wk'}">Week ${wk.weekNum}${hols.length?' 🎌':''}<br><span style="font-size:8px;font-weight:400;opacity:.7">${wd} work days</span></th>`;
+    });
+    th+='<th>Monthly Rev</th><th>Conv %</th><th class="ytdc">YTD Revenue</th>';
+    thead.innerHTML=th;
+  }
+  buildTableHead('tableHead1');
+  if(page2Techs.length > 0) buildTableHead('tableHead2');
+
+  const tbody1=document.getElementById('techBody1'); if(tbody1) tbody1.innerHTML='';
+  const tbody2=document.getElementById('techBody2'); if(tbody2) tbody2.innerHTML='';
+
+  // Remove old single tableHead if present
+  const oldHead=document.getElementById('tableHead');
+  if(oldHead) oldHead.innerHTML='';
+
+  function buildRow(t, i, globalRank) {
+    const rank      = globalRank;
+    const color     = COLORS[i % COLORS.length];
+    const ytdRev    = t.ytdRev     || 0;
+    const monthRev  = t.monthlyRev || 0;
+    const conv      = t.convRate   || 0; // real data from ST via Google Sheet
+
+    // YTD goal
+    const ytdWD   = countYTDWorkDays(t.startDate, holMap, year);
+    const ytdGoal = ytdWD !== null ? t.goal * ytdWD : null;
+    const ytdDiff = ytdGoal !== null ? ytdRev - ytdGoal : null;
+    const ytdCls  = ytdGoal === null ? 'val-muted' : ytdRev >= ytdGoal ? 'val-over' : 'val-under';
+    const ytdFrom = t.startDate && new Date(t.startDate) > new Date(year,0,1) ? t.startDate : `${year}-01-01`;
+
+    // Rank badge
+    let rh;
+    if(rank===1)rh=`<span class="rank-badge r1">🥇 1st</span>`;
+    else if(rank===2)rh=`<span class="rank-badge r2">🥈 2nd</span>`;
+    else if(rank===3)rh=`<span class="rank-badge r3">🥉 3rd</span>`;
+    else rh=`<span class="rank-badge ro">${ordinal(rank)}</span>`;
+
+    // Weekly cells — real data from Google Sheet via weeklyRev array
+    let elGoal=0, wkCells='';
+
+    weeks.forEach((wk,wi)=>{
+      const isCur=wi===curWkIdx, isFut=wi>curWkIdx;
+      const hols=holsInWeek(wk.dates,holMap);
+      const holHtml=hols.length?`<br><span style="font-size:9px;color:#B45309">🎌 ${hols.join(', ')}</span>`:'';
+      let wd=isFut?countWorkDays(wk.dates,holMap,null):isCur?countWorkDays(wk.dates,holMap,today):countWorkDays(wk.dates,holMap,null);
+      const wkGoal=t.goal*wd;
+      if(!isFut) elGoal+=wkGoal;
+
+      // weeklyRev is 1-indexed: weeklyRev[1]=week1, weeklyRev[2]=week2 etc
+      const rev = t.weeklyRev ? (t.weeklyRev[wk.weekNum] || 0) : 0;
+
+      if(isFut){
+        wkCells+=`<td${isCur?' class="cur-wk"':''}><div class="cell-wrap"><span class="cell-main val-muted">—</span><span class="cell-sub">Goal: ${fmt(wkGoal)}</span></div></td>`;
+      } else if(rev===0){
+        wkCells+=`<td${isCur?' class="cur-wk"':''}><div class="cell-wrap"><span class="cell-main val-muted">No data</span><span class="cell-sub">Goal: ${fmt(wkGoal)}</span>${holHtml}</div></td>`;
+      } else {
+        const cls=rev>=wkGoal?'val-over':'val-under';
+        const diff=rev-wkGoal;
+        wkCells+=`<td${isCur?' class="cur-wk"':''}><div class="cell-wrap"><span class="cell-main ${cls}">${fmt(rev)}</span><span class="cell-sub">${fmt(wkGoal)} · ${diff>=0?'+':''}${fmt(diff)}</span>${holHtml}</div></td>`;
+      }
+    });
+
+    // Monthly rev color
+    const mDiffT = monthRev - elGoal;
+    const mCls   = monthRev === 0 ? 'val-muted' : mDiffT >= 0 ? 'val-over' : 'val-under';
+
+    // Conv color — use the tech's company goal (Plumbing vs AC may differ)
+    const techConvGoal = (t.company === 'AC') ? acConvGoal : plumbingConvGoal;
+    const convCls = conv === 0 ? 'val-muted' : conv >= techConvGoal ? 'val-over' : 'val-under';
+
+    // YTD cell
+    const ytdHtml = ytdGoal === null
+      ? `<div class="cell-wrap"><span class="ytd-main val-muted">No start date</span></div>`
+      : `<div class="cell-wrap"><span class="ytd-main ${ytdCls}">${fmtK(ytdRev)}</span><span class="cell-sub">Goal: ${fmtK(ytdGoal)} · ${ytdDiff>=0?'+':''}${fmt(ytdDiff)}</span><span class="cell-sub">Since ${ytdFrom}</span></div>`;
+
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${rh}</td>
+      <td><div class="tech-cell">
+        <div class="avatar" style="background:${color}18;color:${color};border:2px solid ${color}30">${initials(t.name)}</div>
+        <div><span class="tname">${t.name}</span><span class="tgoal">Daily Goal: ${fmt(t.goal)}</span></div>
+      </div></td>
+      ${wkCells}
+      <td><div class="cell-wrap"><span class="mrev-main ${mCls}">${monthRev>0?fmt(monthRev):'—'}</span>${monthRev>0?`<span class="cell-sub">${mDiffT>=0?'+':''}${fmt(mDiffT)} vs goal</span>`:''}</div></td>
+      <td><div class="cell-wrap"><span class="conv-main ${convCls}">${conv>0?conv.toFixed(1)+'%':'—'}</span>${conv>0&&techConvGoal?`<span class="cell-sub">Goal: ${techConvGoal}%</span>`:''}</div></td>
+      <td>${ytdHtml}</td>
+    `;
+    return tr;
+  }
+
+  // Build page 1 rows
+  page1Techs.forEach((t,i)=>{
+    const tr = buildRow(t, i, i+1);
+    if(tbody1) tbody1.appendChild(tr);
+  });
+
+  // Build page 2 rows (AC) — rank independently from page 1 (separate company)
+  page2Techs.forEach((t,i)=>{
+    const tr = buildRow(t, i, i + 1);
+    if(tbody2) tbody2.appendChild(tr);
+  });
+
+  // Start page rotation
+  if(pageTimer) clearTimeout(pageTimer);
+  startPageRotation(allTechs.length);
+}
+
+// ── INIT ──
+// Fetch live data, render both pages, then start the 30s Plumbing ↔ AC rotation.
+async function init() {
+  await fetchBoardData();
+  render();
+  // applyCompanyTheme is called inside showPage(1), which startPageRotation
+  // triggers at the end of render(). So on first load, the Plumbing theme is
+  // applied automatically. No extra call needed here.
+}
+
+// ── COUNTDOWN ──
+let secs=3600;
+function tick(){
+  const m=String(Math.floor(secs/60)).padStart(2,'0');
+  const s=String(secs%60).padStart(2,'0');
+  document.getElementById('countdown').textContent=`${m}:${s}`;
+  if(--secs<0){
+    secs=3600;
+    // Refetch data and re-render every hour
+    fetchBoardData().then(()=>render());
+  }
+}
+
+init();
+tick();
+setInterval(tick,1000);
+
+// Register service worker for PWA support
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function(reg) {
+    console.log('Service worker registered:', reg.scope);
+  }).catch(function(err) {
+    console.log('Service worker registration failed:', err);
+  });
+}
+</script>
+</body>
+</html>
