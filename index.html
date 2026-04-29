@@ -205,11 +205,6 @@
   .powered     { font-size:11px; color:var(--muted); font-weight:500; }
   .powered span{ color:var(--primary); font-weight:700; }
 
-  /* Reviews column (dual-company Big Board) */
-  thead th.revc { color:#15803D; background:rgba(21,128,61,0.06); border-bottom:2px solid #15803D; text-align:center !important; }
-  td.rev-cell   { text-align:center !important; background:rgba(21,128,61,0.04); }
-  .rev-count    { font-size:13px; font-weight:700; color:#15803D; }
-  .rev-stars    { font-size:11px; color:#B45309; letter-spacing:1px; }
 
 </style>
 </head>
@@ -636,7 +631,7 @@ function render(){
       const hols=holsInWeek(wk.dates,holMap);
       th+=`<th class="${isCur?'wkc':'wk'}">Week ${wk.weekNum}${hols.length?' 🎌':''}<br><span style="font-size:8px;font-weight:400;opacity:.7">${wd} work days</span></th>`;
     });
-    th+='<th>Monthly Rev</th><th>Conv %</th><th class="revc">Reviews</th><th class="ytdc">YTD Revenue</th>';
+    th+='<th>Monthly Rev</th><th>Conv %</th><th class="ytdc">YTD Revenue</th>';
     thead.innerHTML=th;
   }
   buildTableHead('tableHead1');
@@ -703,13 +698,6 @@ function render(){
     const techConvGoal = (t.company === 'AC') ? acConvGoal : plumbingConvGoal;
     const convCls = conv === 0 ? 'val-muted' : conv >= techConvGoal ? 'val-over' : 'val-under';
 
-    // Reviews
-    const revCount = t.reviewCount || 0;
-    const revAvg   = t.reviewAvg   != null ? t.reviewAvg : null;
-    const starsHtml = revAvg !== null
-      ? '★'.repeat(Math.floor(revAvg)) + (revAvg % 1 >= 0.5 ? '☆' : '') + ` ${revAvg.toFixed(1)}`
-      : '';
-
     // YTD cell
     const ytdHtml = ytdGoal === null
       ? `<div class="cell-wrap"><span class="ytd-main val-muted">No start date</span></div>`
@@ -725,7 +713,6 @@ function render(){
       ${wkCells}
       <td><div class="cell-wrap"><span class="mrev-main ${mCls}">${monthRev>0?fmt(monthRev):'—'}</span>${monthRev>0?`<span class="cell-sub">${mDiffT>=0?'+':''}${fmt(mDiffT)} vs goal</span>`:''}</div></td>
       <td><div class="cell-wrap"><span class="conv-main ${convCls}">${conv>0?conv.toFixed(1)+'%':'—'}</span>${conv>0&&techConvGoal?`<span class="cell-sub">Goal: ${techConvGoal}%</span>`:''}</div></td>
-      <td class="rev-cell">${revCount>0?`<div class="rev-count">${revCount}</div><div class="rev-stars">${starsHtml}</div>`:'<span class="val-muted">—</span>'}</td>
       <td>${ytdHtml}</td>
     `;
     return tr;
