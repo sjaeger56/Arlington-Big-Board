@@ -395,6 +395,10 @@ async function fetchBoardData() {
       liveData.ac       = data.ac       || { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
       liveData.unmappedTechs = data.unmappedTechs || [];
       liveData.lastSync = data.lastSync;
+      // Effective year/month for buffer-aware display (falls back to today)
+      var __today = new Date();
+      liveData.effectiveYear  = (typeof data.effectiveYear  === "number") ? data.effectiveYear  : __today.getFullYear();
+      liveData.effectiveMonth = (typeof data.effectiveMonth === "number") ? data.effectiveMonth : __today.getMonth();
       liveData.loaded   = true;
       document.getElementById('footerNote').textContent =
         '⟳ Last sync: ' + (data.lastSync ? new Date(data.lastSync).toLocaleTimeString() : 'Unknown') +
@@ -431,60 +435,110 @@ function loadFromLocalStorage() {
   liveData.loaded   = true;
 }
 
-// ── PAGE ROTATION — dual-company (Plumbing ↔ AC) ──
-// Page 1 = Plumbing (30s). Page 2 = AC (30s). Always rotate.
-const PAGE1_DURATION = 30000; // Plumbing page duration
-const PAGE2_DURATION = 30000; // AC page duration
-const FADE_DURATION  = 800;   // 0.8s fade transition
-const MAX_PAGE1      = 20;    // raised; dual-company display — all of one company's techs fit on its page
+// ── PAGE ROTATION — sub-paginated dual-company ──
+// Each logical page shows at most MAX_TECHS_PER_PAGE techs. Companies are
+// chunked: Plumbing 1/N, Plumbing 2/N, ..., AC 1/M, AC 2/M. All chunks
+// rotate at PAGE_DURATION each (default 30s).
+//
+// The two DOM slots (#page1 / #page2) are used as a double-buffer for the
+// fade transition — even logical pages render into slot 1, odd into slot 2.
+const PAGE_DURATION       = 30000;
+const FADE_DURATION       = 800;
+const MAX_TECHS_PER_PAGE  = 10;
 
-let currentPage    = 1;
-let totalPages     = 2;  // always two — one per company
-let pageTimer      = null;
-let progressTimer  = null;
-let progressStart  = null;
-let progressDuration = PAGE1_DURATION;
+// Legacy aliases (some downstream code reads these)
+const PAGE1_DURATION = PAGE_DURATION;
+const PAGE2_DURATION = PAGE_DURATION;
+const MAX_PAGE1      = MAX_TECHS_PER_PAGE;
+
+let boardPages          = [];   // [{ company, techs, label, rankBase }]
+let currentBoardPageIdx = 0;
+let pageTimer           = null;
+let progressTimer       = null;
+let progressStart       = null;
+let progressDuration    = PAGE_DURATION;
+
+// Build the array of logical board pages by chunking each company's tech list.
+function buildBoardPages(plumbingTechs, acTechs) {
+  const pages = [];
+  function chunk(techs, company, label) {
+    if (!techs || techs.length === 0) return;
+    const total = Math.ceil(techs.length / MAX_TECHS_PER_PAGE);
+    for (let i = 0; i < total; i++) {
+      const startIdx = i * MAX_TECHS_PER_PAGE;
+      const slice = techs.slice(startIdx, startIdx + MAX_TECHS_PER_PAGE);
+      pages.push({
+        company:  company,
+        techs:    slice,
+        label:    total > 1 ? `${label} ${i + 1}/${total}` : label,
+        rankBase: startIdx
+      });
+    }
+  }
+  chunk(plumbingTechs, 'plumbing', 'Plumbing');
+  chunk(acTechs,       'ac',       'AC');
+  return pages;
+}
 
 function startPageRotation(_numTechsIgnored) {
-  totalPages = 2;
+  if (!boardPages.length) return;
 
-  // Always show both dots — we're always rotating companies
+  // Adjust dot count to the number of distinct COMPANIES present
+  const hasPlumbing = boardPages.some(p => p.company === 'plumbing');
+  const hasAC       = boardPages.some(p => p.company === 'ac');
   const dot2 = document.getElementById('dot2');
-  if (dot2) dot2.style.display = 'block';
+  if (dot2) dot2.style.display = (hasPlumbing && hasAC) ? 'block' : 'none';
 
-  showPage(1);
-  scheduleNextPage();
+  showPage(0);
+  if (boardPages.length > 1) scheduleNextPage();
 }
 
 function scheduleNextPage() {
   if (pageTimer) clearTimeout(pageTimer);
-  const duration = currentPage === 1 ? PAGE1_DURATION : PAGE2_DURATION;
-  progressDuration = duration;
-  startProgressBar(duration);
+  progressDuration = PAGE_DURATION;
+  startProgressBar(PAGE_DURATION);
   pageTimer = setTimeout(function() {
-    const nextPage = currentPage === 1 ? 2 : 1;
-    showPage(nextPage);
+    const nextIdx = (currentBoardPageIdx + 1) % boardPages.length;
+    showPage(nextIdx);
     scheduleNextPage();
-  }, duration);
+  }, PAGE_DURATION);
 }
 
-function showPage(pageNum) {
-  currentPage = pageNum;
+function showPage(pageIdx) {
+  if (!boardPages.length) return;
+  currentBoardPageIdx = pageIdx;
+  const page = boardPages[pageIdx];
 
-  const p1 = document.getElementById('page1');
-  const p2 = document.getElementById('page2');
+  // Double-buffer: render into slot 1 for even logical pages, slot 2 for odd.
+  // This lets the fade transition work naturally between consecutive pages.
+  const targetSlot = (pageIdx % 2) + 1;
+  const otherSlot  = targetSlot === 1 ? 2 : 1;
 
-  if (pageNum === 1) {
-    if (p1) p1.classList.add('active');
-    if (p2) p2.classList.remove('active');
-  } else {
-    if (p2) p2.classList.add('active');
-    if (p1) p1.classList.remove('active');
-  }
+  renderBoardPageIntoSlot(page, targetSlot);
 
-  // Flip company theme to match the visible page
-  applyCompanyTheme(pageNum === 1 ? 'plumbing' : 'ac');
+  const targetEl = document.getElementById('page' + targetSlot);
+  const otherEl  = document.getElementById('page' + otherSlot);
+  if (targetEl) targetEl.classList.add('active');
+  if (otherEl)  otherEl.classList.remove('active');
+
+  applyCompanyTheme(page.company);
   updatePageIndicator();
+}
+
+// Render one logical board page (techs + table header) into a specific DOM slot.
+function renderBoardPageIntoSlot(page, slotNum) {
+  const headId = 'tableHead' + slotNum;
+  const bodyId = 'techBody'  + slotNum;
+  if (typeof window.__buildTableHead === 'function') window.__buildTableHead(headId);
+  const tbody = document.getElementById(bodyId);
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  page.techs.forEach((t, i) => {
+    if (typeof window.__buildRow === 'function') {
+      const rank = page.rankBase + i + 1;
+      tbody.appendChild(window.__buildRow(t, i, rank));
+    }
+  });
 }
 
 // Swap header branding, CSS theme, and summary bar to a specific company.
@@ -558,13 +612,13 @@ function updatePageIndicator() {
   const dot1  = document.getElementById('dot1');
   const dot2  = document.getElementById('dot2');
 
-  if (label) {
-    label.textContent = totalPages > 1
-      ? `Page ${currentPage} of ${totalPages}`
-      : '';
-  }
-  if (dot1) dot1.classList.toggle('active', currentPage === 1);
-  if (dot2) dot2.classList.toggle('active', currentPage === 2);
+  const current = boardPages[currentBoardPageIdx];
+  if (label) label.textContent = (boardPages.length > 1 && current) ? current.label : '';
+
+  // Dot indicates which COMPANY is currently shown
+  const currentCompany = current ? current.company : 'plumbing';
+  if (dot1) dot1.classList.toggle('active', currentCompany === 'plumbing');
+  if (dot2) dot2.classList.toggle('active', currentCompany === 'ac');
 }
 
 function startProgressBar(duration) {
@@ -589,15 +643,22 @@ function render(){
   if (!liveData.loaded) return; // wait for data
 
   const today=new Date();today.setHours(0,0,0,0);
-  const year=today.getFullYear(),month=today.getMonth();
+  // Effective year/month for data display (handles buffer).
+  const year  = (typeof liveData.effectiveYear  === "number") ? liveData.effectiveYear  : today.getFullYear();
+  const month = (typeof liveData.effectiveMonth === "number") ? liveData.effectiveMonth : today.getMonth();
   const holMap=getHolidayMap(year);
   const weeks=getWeeksForMonth(year,month);
-  const curWkIdx=getCurWkIdx(weeks,today);
+  // During buffer, today is in NEW month but we're displaying PREVIOUS;
+  // pin curWkIdx to last week so future-week styling doesn't kick in.
+  const inEffectiveMonth = (today.getFullYear()===year && today.getMonth()===month);
+  const curWkIdx = inEffectiveMonth ? getCurWkIdx(weeks,today) : weeks.length - 1;
 
   // Summary bar is built per-company in buildSummaryBar() which runs on page flip.
   // Here we only set the date labels and prepare both company tech arrays.
-  document.getElementById('dateMain').textContent=`${MONTHS[month]} ${today.getDate()}, ${year}`;
+  // Header date = today's actual date (don't hide buffer from viewer)
+  document.getElementById('dateMain').textContent=`${MONTHS[today.getMonth()]} ${today.getDate()}, ${today.getFullYear()}`;
   document.getElementById('dateSub').textContent=DAYS[today.getDay()];
+  // Month tag = effective month (matches the data shown)
   document.getElementById('monthTag').textContent=MONTHS[month]+' '+year;
 
   // conv goal for row-level color coding comes from whichever company a row belongs to
@@ -615,12 +676,10 @@ function render(){
   if(mHols.size) document.getElementById('footerNote').textContent=
     `⟳ Refreshes hourly  ·  🎌 Holidays this month: ${[...mHols].join(', ')}`;
 
-  // ── SPLIT TECHS INTO PAGES ──
-  // Arlington: Page 1 = Plumbing techs, Page 2 = AC techs.
-  const page1Techs = plumbingTechs;
-  const page2Techs = acTechs;
+  // ── BUILD LOGICAL PAGES (chunk each company at MAX_TECHS_PER_PAGE) ──
+  boardPages = buildBoardPages(plumbingTechs, acTechs);
 
-  // Build table headers for both pages
+  // Build table headers for both DOM slots
   function buildTableHead(headId) {
     const thead=document.getElementById(headId);
     if(!thead) return;
@@ -635,7 +694,7 @@ function render(){
     thead.innerHTML=th;
   }
   buildTableHead('tableHead1');
-  if(page2Techs.length > 0) buildTableHead('tableHead2');
+  buildTableHead('tableHead2');
 
   const tbody1=document.getElementById('techBody1'); if(tbody1) tbody1.innerHTML='';
   const tbody2=document.getElementById('techBody2'); if(tbody2) tbody2.innerHTML='';
@@ -718,19 +777,11 @@ function render(){
     return tr;
   }
 
-  // Build page 1 rows
-  page1Techs.forEach((t,i)=>{
-    const tr = buildRow(t, i, i+1);
-    if(tbody1) tbody1.appendChild(tr);
-  });
+  // Expose helpers for the rotation engine to re-render into either slot
+  window.__buildTableHead = buildTableHead;
+  window.__buildRow       = buildRow;
 
-  // Build page 2 rows (AC) — rank independently from page 1 (separate company)
-  page2Techs.forEach((t,i)=>{
-    const tr = buildRow(t, i, i + 1);
-    if(tbody2) tbody2.appendChild(tr);
-  });
-
-  // Start page rotation
+  // Start the sub-paginated rotation. Initial page renders into slot 1.
   if(pageTimer) clearTimeout(pageTimer);
   startPageRotation(allTechs.length);
 }
