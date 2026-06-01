@@ -442,13 +442,21 @@ function loadFromLocalStorage() {
 //
 // The two DOM slots (#page1 / #page2) are used as a double-buffer for the
 // fade transition — even logical pages render into slot 1, odd into slot 2.
-const PAGE_DURATION       = 30000;
+// Dynamic page duration: PAGE_BASE_MS + (PAGE_PER_TECH_MS × techs on that page)
+// e.g., 10 techs → 10s + 40s = 50s; 5 techs → 10s + 20s = 30s; 1 tech → 14s
+const PAGE_BASE_MS        = 10000;
+const PAGE_PER_TECH_MS    = 4000;
 const FADE_DURATION       = 800;
 const MAX_TECHS_PER_PAGE  = 10;
 
-// Legacy aliases (some downstream code reads these)
-const PAGE1_DURATION = PAGE_DURATION;
-const PAGE2_DURATION = PAGE_DURATION;
+function getPageDuration(page) {
+  if (!page || !page.techs) return PAGE_BASE_MS;
+  return PAGE_BASE_MS + (PAGE_PER_TECH_MS * page.techs.length);
+}
+
+// Legacy aliases (some downstream code reads these — point at the base only)
+const PAGE1_DURATION = PAGE_BASE_MS + (PAGE_PER_TECH_MS * MAX_TECHS_PER_PAGE);
+const PAGE2_DURATION = PAGE1_DURATION;
 const MAX_PAGE1      = MAX_TECHS_PER_PAGE;
 
 let boardPages          = [];   // [{ company, techs, label, rankBase }]
@@ -495,13 +503,16 @@ function startPageRotation(_numTechsIgnored) {
 
 function scheduleNextPage() {
   if (pageTimer) clearTimeout(pageTimer);
-  progressDuration = PAGE_DURATION;
-  startProgressBar(PAGE_DURATION);
+  // Duration is dynamic per page: base + (per-tech × tech count on this page)
+  const currentPage = boardPages[currentBoardPageIdx];
+  const duration = getPageDuration(currentPage);
+  progressDuration = duration;
+  startProgressBar(duration);
   pageTimer = setTimeout(function() {
     const nextIdx = (currentBoardPageIdx + 1) % boardPages.length;
     showPage(nextIdx);
     scheduleNextPage();
-  }, PAGE_DURATION);
+  }, duration);
 }
 
 function showPage(pageIdx) {
