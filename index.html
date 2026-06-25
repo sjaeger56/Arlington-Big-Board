@@ -393,6 +393,12 @@ async function fetchBoardData() {
       // NEW: per-company sections from the dual-company backend
       liveData.plumbing = data.plumbing || { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
       liveData.ac       = data.ac       || { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+      // NEW: 4-section split (Plumbing Service / Plumbing Installer / AC Service / AC Installer)
+      var __emptySection = { techs:[], settings:{annualGoal:0, convGoal:65, monthlyGoals:{}}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0, companyJobCount:0 };
+      liveData.plumbingService   = data.plumbingService   || __emptySection;
+      liveData.plumbingInstaller = data.plumbingInstaller || __emptySection;
+      liveData.acService         = data.acService         || __emptySection;
+      liveData.acInstaller       = data.acInstaller       || __emptySection;
       liveData.unmappedTechs = data.unmappedTechs || [];
       liveData.lastSync = data.lastSync;
       // Effective year/month for buffer-aware display (falls back to today)
@@ -431,6 +437,10 @@ function loadFromLocalStorage() {
   liveData.settings = { annualGoal:0, convGoal:65, monthlyGoals:{} };
   liveData.plumbing = { ...empty, techs: shown };
   liveData.ac       = empty;
+  liveData.plumbingService   = { ...empty, techs: shown };
+  liveData.plumbingInstaller = empty;
+  liveData.acService         = empty;
+  liveData.acInstaller       = empty;
   liveData.unmappedTechs = [];
   liveData.loaded   = true;
 }
@@ -466,25 +476,30 @@ let progressTimer       = null;
 let progressStart       = null;
 let progressDuration    = PAGE_DURATION;
 
-// Build the array of logical board pages by chunking each company's tech list.
-function buildBoardPages(plumbingTechs, acTechs) {
+// Build the array of logical board pages by chunking each section's tech list.
+// Accepts an array of section descriptors in the desired rotation order:
+//   [{ techs, company, role, sectionKey, label }, ...]
+// Each chunk inherits company/role/sectionKey from its descriptor and appends
+// "(N/M)" to the label only if the section has more than one page.
+function buildBoardPages(sections) {
   const pages = [];
-  function chunk(techs, company, label) {
-    if (!techs || techs.length === 0) return;
+  sections.forEach(function(sec) {
+    const techs = sec.techs || [];
+    if (techs.length === 0) return;
     const total = Math.ceil(techs.length / MAX_TECHS_PER_PAGE);
     for (let i = 0; i < total; i++) {
       const startIdx = i * MAX_TECHS_PER_PAGE;
       const slice = techs.slice(startIdx, startIdx + MAX_TECHS_PER_PAGE);
       pages.push({
-        company:  company,
-        techs:    slice,
-        label:    total > 1 ? `${label} ${i + 1}/${total}` : label,
-        rankBase: startIdx
+        company:    sec.company,
+        role:       sec.role,
+        sectionKey: sec.sectionKey,
+        techs:      slice,
+        label:      total > 1 ? `${sec.label} ${i + 1}/${total}` : sec.label,
+        rankBase:   startIdx
       });
     }
-  }
-  chunk(plumbingTechs, 'plumbing', 'Plumbing');
-  chunk(acTechs,       'ac',       'AC');
+  });
   return pages;
 }
 
@@ -532,7 +547,7 @@ function showPage(pageIdx) {
   if (targetEl) targetEl.classList.add('active');
   if (otherEl)  otherEl.classList.remove('active');
 
-  applyCompanyTheme(page.company);
+  applyPageTheme(page);
   updatePageIndicator();
 }
 
@@ -540,37 +555,47 @@ function showPage(pageIdx) {
 function renderBoardPageIntoSlot(page, slotNum) {
   const headId = 'tableHead' + slotNum;
   const bodyId = 'techBody'  + slotNum;
-  if (typeof window.__buildTableHead === 'function') window.__buildTableHead(headId);
+  if (typeof window.__buildTableHead === 'function') window.__buildTableHead(headId, page);
   const tbody = document.getElementById(bodyId);
   if (!tbody) return;
   tbody.innerHTML = '';
   page.techs.forEach((t, i) => {
     if (typeof window.__buildRow === 'function') {
       const rank = page.rankBase + i + 1;
-      tbody.appendChild(window.__buildRow(t, i, rank));
+      tbody.appendChild(window.__buildRow(t, i, rank, page));
     }
   });
 }
 
-// Swap header branding, CSS theme, and summary bar to a specific company.
-function applyCompanyTheme(company) {
-  document.body.setAttribute('data-company', company);
+// Swap header branding, CSS theme, and summary bar based on the current logical page.
+// Color theme follows company (plumbing=blue, ac=red); title suffix follows role.
+function applyPageTheme(page) {
+  if (!page) return;
+  document.body.setAttribute('data-company', page.company);
+  // Optional role attribute in case future CSS wants to differentiate
+  document.body.setAttribute('data-role', (page.role || 'Service').toLowerCase());
 
-  const section = liveData[company] || { techs:[], settings:{}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
+  const section = (page.sectionKey && liveData[page.sectionKey])
+    ? liveData[page.sectionKey]
+    : { techs:[], settings:{}, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0 };
 
-  // Header text
   const nameEl = document.querySelector('.company-name');
   const subEl  = document.querySelector('.company-sub');
-  if (company === 'plumbing') {
+  const roleSuffix = (page.role === 'Installer') ? 'Installer' : 'Service';
+  if (page.company === 'plumbing') {
     if (nameEl) nameEl.textContent = 'Benjamin Franklin Plumbing';
-    if (subEl)  subEl.textContent  = 'Arlington · Plumbing Performance';
+    if (subEl)  subEl.textContent  = 'Arlington · Plumbing ' + roleSuffix;
   } else {
     if (nameEl) nameEl.textContent = 'Minuteman Heating & Air';
-    if (subEl)  subEl.textContent  = 'Arlington · AC Performance';
+    if (subEl)  subEl.textContent  = 'Arlington · AC ' + roleSuffix;
   }
 
-  // Rebuild the summary bar with this company's numbers
   buildSummaryBar(section);
+}
+
+// Backwards-compat shim: any old callers of applyCompanyTheme keep working.
+function applyCompanyTheme(company) {
+  applyPageTheme({ company: company, role: 'Service', sectionKey: company });
 }
 
 // Build the summary bar using a specific company's data section.
@@ -676,10 +701,14 @@ function render(){
   const plumbingConvGoal = (liveData.plumbing && liveData.plumbing.settings && liveData.plumbing.settings.convGoal) || 65;
   const acConvGoal       = (liveData.ac       && liveData.ac.settings       && liveData.ac.settings.convGoal)       || 65;
 
-  // Sort each company's techs by monthly revenue descending
-  const plumbingTechs = [...((liveData.plumbing && liveData.plumbing.techs) || [])].sort((a,b) => (b.monthlyRev||0) - (a.monthlyRev||0));
-  const acTechs       = [...((liveData.ac       && liveData.ac.techs)       || [])].sort((a,b) => (b.monthlyRev||0) - (a.monthlyRev||0));
-  const allTechs      = plumbingTechs.concat(acTechs); // kept for backward-compat downstream lengths
+  // Sort each (company, role) section's techs by monthly revenue descending
+  function sortByMonthly(arr) { return [...(arr || [])].sort((a,b) => (b.monthlyRev||0) - (a.monthlyRev||0)); }
+  const plumbingServiceTechs   = sortByMonthly(liveData.plumbingService   && liveData.plumbingService.techs);
+  const plumbingInstallerTechs = sortByMonthly(liveData.plumbingInstaller && liveData.plumbingInstaller.techs);
+  const acServiceTechs         = sortByMonthly(liveData.acService         && liveData.acService.techs);
+  const acInstallerTechs       = sortByMonthly(liveData.acInstaller       && liveData.acInstaller.techs);
+  // For backwards-compat with downstream lengths / total counts
+  const allTechs = plumbingServiceTechs.concat(plumbingInstallerTechs, acServiceTechs, acInstallerTechs);
 
   // Holiday footer
   const mHols=new Set();
@@ -687,11 +716,17 @@ function render(){
   if(mHols.size) document.getElementById('footerNote').textContent=
     `⟳ Refreshes hourly  ·  🎌 Holidays this month: ${[...mHols].join(', ')}`;
 
-  // ── BUILD LOGICAL PAGES (chunk each company at MAX_TECHS_PER_PAGE) ──
-  boardPages = buildBoardPages(plumbingTechs, acTechs);
+  // ── BUILD LOGICAL PAGES (4 sections, chunked at MAX_TECHS_PER_PAGE each) ──
+  boardPages = buildBoardPages([
+    { techs: plumbingServiceTechs,   company: 'plumbing', role: 'Service',   sectionKey: 'plumbingService',   label: 'Plumbing Service'   },
+    { techs: plumbingInstallerTechs, company: 'plumbing', role: 'Installer', sectionKey: 'plumbingInstaller', label: 'Plumbing Installer' },
+    { techs: acServiceTechs,         company: 'ac',       role: 'Service',   sectionKey: 'acService',         label: 'AC Service'         },
+    { techs: acInstallerTechs,       company: 'ac',       role: 'Installer', sectionKey: 'acInstaller',       label: 'AC Installer'       }
+  ]);
 
-  // Build table headers for both DOM slots
-  function buildTableHead(headId) {
+  // Build table headers for both DOM slots. Accepts optional `page` so installer
+  // pages can show "Job Count" instead of "Conv %" as the last metric column.
+  function buildTableHead(headId, page) {
     const thead=document.getElementById(headId);
     if(!thead) return;
     let th='<th>#</th><th>Technician</th>';
@@ -701,9 +736,12 @@ function render(){
       const hols=holsInWeek(wk.dates,holMap);
       th+=`<th class="${isCur?'wkc':'wk'}">Week ${wk.weekNum}${hols.length?' 🎌':''}<br><span style="font-size:8px;font-weight:400;opacity:.7">${wd} work days</span></th>`;
     });
-    th+='<th>Monthly Rev</th><th>Conv %</th><th class="ytdc">YTD Revenue</th>';
+    const isInstaller = page && page.role === 'Installer';
+    const metricCol = isInstaller ? '<th>Job Count</th>' : '<th>Conv %</th>';
+    th+='<th>Monthly Rev</th>' + metricCol + '<th class="ytdc">YTD Revenue</th>';
     thead.innerHTML=th;
   }
+  // Default head build (used until first showPage); page-specific rebuild happens in renderBoardPageIntoSlot.
   buildTableHead('tableHead1');
   buildTableHead('tableHead2');
 
@@ -714,12 +752,14 @@ function render(){
   const oldHead=document.getElementById('tableHead');
   if(oldHead) oldHead.innerHTML='';
 
-  function buildRow(t, i, globalRank) {
+  function buildRow(t, i, globalRank, page) {
     const rank      = globalRank;
     const color     = COLORS[i % COLORS.length];
     const ytdRev    = t.ytdRev     || 0;
     const monthRev  = t.monthlyRev || 0;
     const conv      = t.convRate   || 0; // real data from ST via Google Sheet
+    const isInstaller = page && page.role === 'Installer';
+    const jobCount  = t.jobCount   || 0;
 
     // YTD goal
     const ytdWD   = countYTDWorkDays(t.startDate, holMap, year);
@@ -782,7 +822,9 @@ function render(){
       </div></td>
       ${wkCells}
       <td><div class="cell-wrap"><span class="mrev-main ${mCls}">${monthRev>0?fmt(monthRev):'—'}</span>${monthRev>0?`<span class="cell-sub">${mDiffT>=0?'+':''}${fmt(mDiffT)} vs goal</span>`:''}</div></td>
-      <td><div class="cell-wrap"><span class="conv-main ${convCls}">${conv>0?conv.toFixed(1)+'%':'—'}</span>${conv>0&&techConvGoal?`<span class="cell-sub">Goal: ${techConvGoal}%</span>`:''}</div></td>
+      ${isInstaller
+        ? `<td><div class="cell-wrap"><span class="conv-main">${jobCount>0?jobCount:'—'}</span>${jobCount>0?`<span class="cell-sub">jobs this month</span>`:''}</div></td>`
+        : `<td><div class="cell-wrap"><span class="conv-main ${convCls}">${conv>0?conv.toFixed(1)+'%':'—'}</span>${conv>0&&techConvGoal?`<span class="cell-sub">Goal: ${techConvGoal}%</span>`:''}</div></td>`}
       <td>${ytdHtml}</td>
     `;
     return tr;
