@@ -590,7 +590,13 @@ function applyPageTheme(page) {
     if (subEl)  subEl.textContent  = 'Arlington · AC ' + roleSuffix;
   }
 
-  buildSummaryBar(section);
+  // Summary bar shows the company's SERVICE-tech totals on BOTH sub-pages.
+  // Installer revenue is a primary-tech-attribution view of the SAME jobs the
+  // sales person already got soldBy credit for, so adding them would double-count.
+  // Service-section totals are the canonical company total.
+  const svcSec = liveData[page.company + 'Service']
+    || { techs:[], settings:section.settings, companyYtdRev:0, companyMonthlyRev:0, companyConvRate:0, companyConvOpp:0, companyConvSold:0 };
+  buildSummaryBar(svcSec);
 }
 
 // Backwards-compat shim: any old callers of applyCompanyTheme keep working.
@@ -840,31 +846,6 @@ function render(){
 }
 
 // ── INIT ──
-// Fetch live data, render both pages, then start the 30s Plumbing ↔ AC rotation.
-async function init() {
-  await fetchBoardData();
-  render();
-  // applyCompanyTheme is called inside showPage(1), which startPageRotation
-  // triggers at the end of render(). So on first load, the Plumbing theme is
-  // applied automatically. No extra call needed here.
-}
-
-// ── COUNTDOWN ──
-let secs=3600;
-function tick(){
-  const m=String(Math.floor(secs/60)).padStart(2,'0');
-  const s=String(secs%60).padStart(2,'0');
-  document.getElementById('countdown').textContent=`${m}:${s}`;
-  if(--secs<0){
-    secs=3600;
-    // Refetch data and re-render every hour
-    fetchBoardData().then(()=>render());
-  }
-}
-
-init();
-tick();
-setInterval(tick,1000);
-</script>
+// Fetch live data, render both pages, then start the 30s Plumbing ↔ AC rota</script>
 </body>
 </html>
