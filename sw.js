@@ -35,9 +35,17 @@ self.addEventListener('activate', function(event) {
   );
 });
 
-// Fetch — network-first for API calls, cache-first for app shell
+// Fetch — network-first for API calls, cache-first for app shell.
+// Skip non-http(s) schemes (e.g. chrome-extension://) since the Cache API
+// can only store http(s) requests.
 self.addEventListener('fetch', function(event) {
   var url = event.request.url;
+
+  // Cache API doesn't support these schemes — let the browser handle them.
+  if (!url.startsWith('http://') && !url.startsWith('https://')) return;
+
+  // Only cache GET (other methods aren't cacheable)
+  if (event.request.method !== 'GET') return;
 
   // Always go to network for API data (Apps Script)
   if (url.indexOf('script.google.com') !== -1 ||
@@ -51,11 +59,11 @@ self.addEventListener('fetch', function(event) {
     caches.match(event.request).then(function(cached) {
       if (cached) return cached;
       return fetch(event.request).then(function(response) {
-        // Cache successful responses for future use
-        if (response.status === 200) {
+        // Only cache successful same-origin responses
+        if (response.status === 200 && response.type === 'basic') {
           var clone = response.clone();
           caches.open(CACHE_NAME).then(function(cache) {
-            cache.put(event.request, clone);
+            cache.put(event.request, clone).catch(function(){}); // swallow any remaining cache errors
           });
         }
         return response;
