@@ -846,6 +846,40 @@ function render(){
 }
 
 // ── INIT ──
-// Fetch live data, render both pages, then start the 30s Plumbing ↔ AC rota</script>
+// Fetch live data, render both pages, then start the tion.
+async function init() {
+  await fetchBoardData();
+  render();
+  // applyPageTheme is called inside showPage(0), which startPageRotation
+  // triggers at the end of render(). So on first load the theme is applied
+  // automatically. No extra call needed here.
+}
+
+// ── COUNTDOWN ──
+let secs=3600;
+function tick(){
+  const m=String(Math.floor(secs/60)).padStart(2,'0');
+  const s=String(secs%60).padStart(2,'0');
+  document.getElementById('countdown').textContent=`${m}:${s}`;
+  if(--secs<0){
+    secs=3600;
+    // Refetch data and re-render every hour
+    fetchBoardData().then(()=>render());
+  }
+}
+
+init();
+tick();
+setInterval(tick,1000);
+
+// Register service worker for PWA support
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function(reg) {
+    console.log('Service worker registered:', reg.scope);
+  }).catch(function(err) {
+    console.log('Service worker registration failed:', err);
+  });
+}
+</script>
 </body>
 </html>
